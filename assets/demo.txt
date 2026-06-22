@@ -1,0 +1,15 @@
+=== sml-montecarlo demo =======================================
+
+Seeded Monte-Carlo estimates  (N = 100000, pi uses N = 1000000)
+
+  Quantity            Estimate      StdErr        True      AbsErr
+  INT_0^1 x dx        0.499420    0.000914    0.500000    0.000580
+  INT_0^1 x^2 dx      0.333723    0.000943    0.333333    0.000389
+  INT_0^pi sin x      1.997710    0.003056    2.000000    0.002290
+  INT_0^2 e^x dx      6.406833    0.011318    6.389056    0.017777
+  pi (hit ratio)      3.141192    0.001642    3.141593    0.000401
+
+Antithetic variates  (INT_0^1 x dx, linear -> exact)
+  estimate = 0.500000   (exact 0.5; each pair u + (1-u) = 1)
+
+===============================================================

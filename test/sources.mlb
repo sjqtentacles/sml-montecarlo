@@ -1,0 +1,13 @@
+(* Test executable basis: the montecarlo library (which pulls in the vendored
+   sml-prng generators) plus the harness, helpers, and per-feature suites. *)
+$(SML_LIB)/basis/basis.mlb
+
+../src/montecarlo.mlb
+
+harness.sml
+support.sml
+test_integrate.sml
+test_pi.sml
+test_determinism.sml
+entry.sml
+main.sml
