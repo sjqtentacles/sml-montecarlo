@@ -1,5 +1,7 @@
 # sml-montecarlo
 
+[![CI](https://github.com/sjqtentacles/sml-montecarlo/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-montecarlo/actions/workflows/ci.yml)
+
 Seeded Monte-Carlo integration and estimation in pure Standard ML — 1-D and
 multi-dimensional integration with a mean/standard-error estimator, antithetic
 variance reduction, expectation under a uniform law, and a π estimate by the
