@@ -26,7 +26,7 @@ sig
      where s is the sample standard deviation of f over the draws. A single
      draw has no sample standard deviation, so for n = 1 the stderr is
      `Real.posInf` here, in `integrateBox` and in `expectation` (but 0.0 for an
-     interval or box of zero volume, whose integral is exactly 0). *)
+     interval or box of zero volume, where the estimate is exact). *)
   val integrate           : { f : real -> real, a : real, b : real, n : int }
                             -> rng -> estimate * rng
 

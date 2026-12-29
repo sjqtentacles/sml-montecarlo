@@ -127,13 +127,14 @@ struct
        , samples  = n }, s')
     end
 
-  (* The mean itself, not integral / (b - a), so a = b is well defined. *)
+  (* The mean itself, not integral / (b - a), so a = b is well defined: every
+     draw is then g(a), and even a single one is exact. *)
   fun expectation { g, a, b, n } s0 =
     let
       val (sum, acc, s') = sample (g, a, b - a, n) s0
     in
       ({ estimate = sum / real n
-       , stderr   = stdError (1.0, acc)
+       , stderr   = stdError (if Real.== (a, b) then 0.0 else 1.0, acc)
        , samples  = n }, s')
     end
 

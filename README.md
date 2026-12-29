@@ -13,7 +13,7 @@ byte-identically under both [MLton](http://mlton.org/) and
 
 ## Status
 
-- 41 assertions, green on MLton and Poly/ML.
+- 43 assertions, green on MLton and Poly/ML.
 - Basis-library + vendored `sml-prng` only; deterministic across compilers.
 - Every estimator is **pure and seedable**: the generator state is threaded
   through each draw, so a given seed + sample count produces the *exact* same

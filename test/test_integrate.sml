@@ -138,6 +138,11 @@ struct
                       (seeded 0w1)
       val () = checkApprox "degenerate interval estimate" (1.0, #estimate r8)
       val () = checkApprox "degenerate interval stderr" (0.0, #stderr r8)
+      val (r9, _) = MC.expectation { g = fn x => x, a = 1.0, b = 1.0, n = 1 }
+                      (seeded 0w1)
+      val () = checkApprox "degenerate interval, one draw" (1.0, #estimate r9)
+      val () = checkApproxTol 0.0 "degenerate interval, one draw, stderr"
+                 (0.0, #stderr r9)
 
       val () = Harness.section "argument validation"
       val () = Harness.checkRaises "n <= 0 raises"
