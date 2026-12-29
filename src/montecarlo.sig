@@ -23,13 +23,19 @@ sig
 
   (* Estimate ∫_a^b f(x) dx by drawing `n` uniform samples in [a, b]:
        estimate = (b - a) · mean(f),   stderr = (b - a) · s / sqrt n
-     where s is the sample standard deviation of f over the draws. *)
+     where s is the sample standard deviation of f over the draws. A single
+     draw has no sample standard deviation, so for n = 1 the stderr is
+     `Real.posInf` here, in `integrateBox` and in `expectation` (but 0.0 for an
+     interval or box of zero volume, whose integral is exactly 0). *)
   val integrate           : { f : real -> real, a : real, b : real, n : int }
                             -> rng -> estimate * rng
 
   (* As `integrate`, but with antithetic variates: `n` is rounded up to an even
-     number of draws; each uniform u is paired with 1 - u, halving variance for
-     monotone integrands (and giving the exact answer for linear f). *)
+     number of draws; each uniform u is paired with 1 - u. Never worse than plain
+     sampling for monotone integrands (and exact, with stderr 0, for linear f).
+     The stderr is that of the mean of the independent pair means, so it is
+     `Real.posInf` for a single pair (n <= 2) on a non-empty interval. Raises
+     `MonteCarlo` if the rounded-up count is not representable as an `int`. *)
   val integrateAntithetic : { f : real -> real, a : real, b : real, n : int }
                             -> rng -> estimate * rng
 
@@ -44,7 +50,7 @@ sig
 
   (* --- estimation helpers --- *)
 
-  (* Estimate E[g(X)] for X ~ Uniform[a, b] (= integrate / (b - a)). *)
+  (* Estimate E[g(X)] for X ~ Uniform[a, b] (= integrate / (b - a); g(a) if a = b). *)
   val expectation         : { g : real -> real, a : real, b : real, n : int }
                             -> rng -> estimate * rng
 

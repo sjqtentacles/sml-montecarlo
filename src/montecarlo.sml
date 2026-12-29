@@ -4,8 +4,8 @@
    generator, plus a default `MonteCarlo` instantiated with SplitMix64.
 
    Every estimator threads the generator `state` through a pure tail-recursive
-   loop, accumulating Σf and Σf² so the mean and an unbiased sample variance
-   (Bessel-corrected) follow in closed form. Because the draws come from a
+   loop, accumulating Σf for the mean and, by Welford's update, the sum of
+   squared deviations for an unbiased (Bessel-corrected) sample variance. Because the draws come from a
    deterministic generator and all arithmetic is IEEE `real`, the estimate for
    a given seed and sample count is identical on every run and compiler. *)
 
@@ -17,37 +17,51 @@ struct
 
   exception MonteCarlo of string
 
-  (* From Σy, Σy² and the count produce (mean, sampleVariance). The variance is
-     clamped at 0 to absorb the tiny negative values rounding can produce. *)
-  fun moments (sum, sumSq, n) =
+  (* Welford accumulator: observation count (as a real), running mean, and sum
+     of squared deviations from it. Unlike Σy² - n·mean² this does not cancel
+     when the mean is large compared with the spread. *)
+  val start = (0.0, 0.0, 0.0)
+  fun push (y, (c, mean, m2)) =
     let
-      val nr   = real n
-      val mean = sum / nr
-      val var  = if n > 1 then (sumSq - nr * mean * mean) / (nr - 1.0) else 0.0
-      val var  = if var < 0.0 then 0.0 else var
+      val c'    = c + 1.0
+      val d     = y - mean
+      val mean' = mean + d / c'
     in
-      (mean, var)
+      (c', mean', m2 + d * (y - mean'))
+    end
+
+  (* Standard error of `scale` times the mean of the pushed observations. One
+     observation has no sample standard deviation, so the error is then
+     infinite, unless the scale is 0 and the scaled mean is exact. *)
+  fun stdError (scale, (c, _, m2)) =
+    if c < 2.0 then (if Real.== (scale, 0.0) then 0.0 else Real.posInf)
+    else Real.abs scale * Math.sqrt (m2 / (c - 1.0) / c)
+
+  (* Draw `n` uniform samples of f on [a, a + width]: Σf, the accumulator over
+     f, and the advanced generator state. *)
+  fun sample (f, a, width, n) s0 =
+    let
+      val () = if n <= 0 then raise MonteCarlo "sample count must be positive"
+               else ()
+      fun loop (0, s, sum, acc) = (sum, acc, s)
+        | loop (k, s, sum, acc) =
+            let
+              val (u, s') = R.real01 s
+              val y = f (a + width * u)
+            in
+              loop (k - 1, s', sum + y, push (y, acc))
+            end
+    in
+      loop (n, s0, 0.0, start)
     end
 
   fun integrate { f, a, b, n } s0 =
     let
-      val () = if n <= 0 then raise MonteCarlo "sample count must be positive"
-               else ()
       val width = b - a
-      fun loop (0, s, sum, sumSq) = (s, sum, sumSq)
-        | loop (k, s, sum, sumSq) =
-            let
-              val (u, s') = R.real01 s
-              val x = a + width * u
-              val y = f x
-            in
-              loop (k - 1, s', sum + y, sumSq + y * y)
-            end
-      val (s', sum, sumSq) = loop (n, s0, 0.0, 0.0)
-      val (mean, var) = moments (sum, sumSq, n)
+      val (sum, acc, s') = sample (f, a, width, n) s0
     in
-      ({ estimate = width * mean
-       , stderr   = Real.abs width * Math.sqrt (var / real n)
+      ({ estimate = width * (sum / real n)
+       , stderr   = stdError (width, acc)
        , samples  = n }, s')
     end
 
@@ -57,22 +71,28 @@ struct
                else ()
       val width = b - a
       (* draw `pairs` pairs; each pair contributes two function values *)
-      val pairs = (n + 1) div 2
-      fun loop (0, s, sum, sumSq) = (s, sum, sumSq)
-        | loop (k, s, sum, sumSq) =
+      val pairs = n div 2 + n mod 2
+      val () = case Int.maxInt of
+                   SOME m => if pairs > m div 2
+                             then raise MonteCarlo "sample count too large"
+                             else ()
+                 | NONE => ()
+      (* The two values of a pair are correlated, so the independent
+         observations behind the standard error are the pair means. *)
+      fun loop (0, s, sum, acc) = (s, sum, acc)
+        | loop (k, s, sum, acc) =
             let
               val (u, s') = R.real01 s
               val y1 = f (a + width * u)
               val y2 = f (a + width * (1.0 - u))
             in
-              loop (k - 1, s', sum + y1 + y2, sumSq + y1 * y1 + y2 * y2)
+              loop (k - 1, s', sum + y1 + y2, push ((y1 + y2) / 2.0, acc))
             end
-      val (s', sum, sumSq) = loop (pairs, s0, 0.0, 0.0)
+      val (s', sum, acc) = loop (pairs, s0, 0.0, start)
       val m = pairs * 2
-      val (mean, var) = moments (sum, sumSq, m)
     in
-      ({ estimate = width * mean
-       , stderr   = Real.abs width * Math.sqrt (var / real m)
+      ({ estimate = width * (sum / real m)
+       , stderr   = stdError (width, acc)
        , samples  = m }, s')
     end
 
@@ -92,32 +112,29 @@ struct
             in
               ((lo + (hi - lo) * u) :: xs, s'')
             end
-      fun loop (0, s, sum, sumSq) = (s, sum, sumSq)
-        | loop (k, s, sum, sumSq) =
+      fun loop (0, s, sum, acc) = (s, sum, acc)
+        | loop (k, s, sum, acc) =
             let
               val (xs, s') = point (s, box)
               val y = f xs
             in
-              loop (k - 1, s', sum + y, sumSq + y * y)
+              loop (k - 1, s', sum + y, push (y, acc))
             end
-      val (s', sum, sumSq) = loop (n, s0, 0.0, 0.0)
-      val (mean, var) = moments (sum, sumSq, n)
+      val (s', sum, acc) = loop (n, s0, 0.0, start)
     in
-      ({ estimate = volume * mean
-       , stderr   = Real.abs volume * Math.sqrt (var / real n)
+      ({ estimate = volume * (sum / real n)
+       , stderr   = stdError (volume, acc)
        , samples  = n }, s')
     end
 
+  (* The mean itself, not integral / (b - a), so a = b is well defined. *)
   fun expectation { g, a, b, n } s0 =
     let
-      val width = b - a
-      val ({ estimate, stderr, samples }, s') =
-        integrate { f = g, a = a, b = b, n = n } s0
+      val (sum, acc, s') = sample (g, a, b - a, n) s0
     in
-      (* E[g] = integral / (b - a) *)
-      ({ estimate = estimate / width
-       , stderr   = stderr / Real.abs width
-       , samples  = samples }, s')
+      ({ estimate = sum / real n
+       , stderr   = stdError (1.0, acc)
+       , samples  = n }, s')
     end
 
   fun estimatePi n s0 =
