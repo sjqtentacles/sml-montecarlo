@@ -13,7 +13,7 @@ byte-identically under both [MLton](http://mlton.org/) and
 
 ## Status
 
-- 26 assertions, green on MLton and Poly/ML.
+- 43 assertions, green on MLton and Poly/ML.
 - Basis-library + vendored `sml-prng` only; deterministic across compilers.
 - Every estimator is **pure and seedable**: the generator state is threaded
   through each draw, so a given seed + sample count produces the *exact* same
@@ -105,10 +105,12 @@ The library is a functor
 - `integrate` draws `n` uniform samples in `[a, b]` and returns
   `estimate = (b - a) · mean(f)` with `stderr = |b - a| · s / sqrt n`, where
   `s` is the **sample** (Bessel-corrected) standard deviation of `f` over the
-  draws.
+  draws. With a single draw `s` is undefined and `stderr` is `Real.posInf`.
 - `integrateAntithetic` pairs each uniform `u` with `1 - u`; `n` is rounded up
   to an even number of draws. For a linear integrand the estimate is **exact**
-  (each pair sums to a constant), so `INT_0^1 x dx = 0.5` exactly.
+  (each pair sums to a constant), so `INT_0^1 x dx = 0.5` exactly, with
+  `stderr` 0. The `stderr` is taken over the independent pair means, and is
+  `Real.posInf` for a single pair.
 - `integrateBox` integrates over the product of the given intervals, scaling
   the mean by the box volume.
 - `estimatePi` returns `4 · (hits / n)` where a hit is a point in the unit
